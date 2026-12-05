@@ -1,0 +1,112 @@
+providers:
+  openai:
+    display_name: "OpenAI"
+    base_url: "https://api.openai.com/v1"
+    api_key_env: "OPENAI_API_KEY"
+    default_model: "gpt-4o"
+    available_models:
+      - "gpt-4o"
+      - "gpt-4o-mini"
+      - "gpt-4.1"
+      - "gpt-4.1-mini"
+      - "o3-mini"
+
+  openrouter:
+    display_name: "OpenRouter"
+    base_url: "https://openrouter.ai/api/v1"
+    api_key_env: "OPENROUTER_API_KEY"
+    default_model: "openai/gpt-4o"
+    available_models:
+      - "openai/gpt-4o"
+      - "anthropic/claude-3.7-sonnet"
+      - "google/gemini-2.5-pro"
+      - "deepseek/deepseek-r1"
+
+  gemini:
+    display_name: "Google Gemini (OpenAI-Compat)"
+    base_url: "https://generativelanguage.googleapis.com/v1beta/openai/"
+    api_key_env: "GEMINI_API_KEY"
+    default_model: "gemini-2.5-pro"
+    available_models:
+      - "gemini-2.5-pro"
+      - "gemini-2.5-flash"
+
+  groq:
+    display_name: "Groq"
+    base_url: "https://api.groq.com/openai/v1"
+    api_key_env: "GROQ_API_KEY"
+    default_model: "llama-3.3-70b-versatile"
+    available_models:
+      - "llama-3.3-70b-versatile"
+      - "qwen-2.5-coder-32b"
+
+  ollama:
+    display_name: "Ollama (Local)"
+    base_url: "http://localhost:11434/v1"
+    api_key_env: "OLLAMA_API_KEY"
+    default_model: "qwen2.5-coder:32b"
+    available_models:
+      - "qwen2.5-coder:32b"
+      - "llama3.3:70b"
+
+  custom:
+    display_name: "Custom OpenAI-Compatible"
+    base_url: ""
+    api_key_env: "GENIX_LLM_API_KEY"
+    default_model: "gpt-4o"
+    available_models: []
+
+agent_roles:
+  repository_understanding:
+    description: "Repository Scout - architecture synthesis & pattern extraction"
+    provider: "openai"
+    model: "gpt-4o-mini"
+    temperature: 0.2
+    max_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 3
+
+  feature_discovery:
+    description: "Feature Discovery Agent - identifying realistic new capabilities"
+    provider: "openai"
+    model: "gpt-4o"
+    temperature: 0.6
+    max_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 3
+
+  task_generation:
+    description: "Task Architect Agent - writing detailed task specifications"
+    provider: "openai"
+    model: "gpt-4o"
+    temperature: 0.4
+    max_tokens: 6000
+    timeout_seconds: 120
+    max_retries: 3
+
+  test_generation:
+    description: "Test Engineer Agent - creating independent behaviour tests"
+    provider: "openai"
+    model: "gpt-4o"
+    temperature: 0.2
+    max_tokens: 6000
+    timeout_seconds: 150
+    max_retries: 3
+
+  reference_implementation:
+    description: "Implementation Agent - building reference patches & repairs"
+    provider: "openai"
+    model: "gpt-4o"
+    temperature: 0.15
+    max_tokens: 8192
+    timeout_seconds: 180
+    max_retries: 3
+
+  quality_verification:
+    description: "Novelty, Diversity & Mutation Verification Agents"
+    provider: "openai"
+    model: "gpt-4o-mini"
+    temperature: 0.1
+    max_tokens: 4096
+    timeout_seconds: 120
+    max_retries: 3

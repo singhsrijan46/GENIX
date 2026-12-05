@@ -1,0 +1,78 @@
+repositories:
+  click:
+    id: click
+    name: pallets/click
+    display_name: Click
+    url: https://github.com/pallets/click.git
+    language: python
+    license: BSD-3-Clause
+    description: Python composable command line interface toolkit
+    default_ref: "8.5.1"
+    recommended_refs:
+      - "8.5.1"
+      - "8.4.2"
+      - "8.3.3"
+      - "8.1.8"
+    package_manager: pip
+    install_command: "pip install -e ."
+    test_framework: pytest
+    test_command: "pytest"
+    source_dirs:
+      - "src/click"
+    test_dirs:
+      - "tests"
+    docker_base_image: "python:3.11-slim"
+    system_packages:
+      - git
+    python_test_deps:
+      - pytest
+
+  zod:
+    id: zod
+    name: colinhacks/zod
+    display_name: Zod
+    url: https://github.com/colinhacks/zod.git
+    language: typescript
+    license: MIT
+    description: TypeScript-first schema validation with static type inference
+    default_ref: "v3.24.2"
+    recommended_refs:
+      - "v3.24.2"
+      - "v3.23.8"
+    package_manager: pnpm
+    install_command: "pnpm install && pnpm build"
+    test_framework: vitest
+    test_command: "pnpm test"
+    source_dirs:
+      - "src"
+    test_dirs:
+      - "src/__tests__"
+    docker_base_image: "node:20-slim"
+    system_packages:
+      - git
+
+  jsoncpp:
+    id: jsoncpp
+    name: open-source-parsers/jsoncpp
+    display_name: JsonCpp
+    url: https://github.com/open-source-parsers/jsoncpp.git
+    language: cpp
+    license: MIT
+    description: C++ library for interacting with JSON
+    default_ref: "1.9.6"
+    recommended_refs:
+      - "1.9.6"
+      - "1.9.5"
+    package_manager: cmake
+    install_command: "cmake -B build -DBUILD_SHARED_LIBS=ON -DJSONCPP_WITH_TESTS=ON && cmake --build build -j"
+    test_framework: ctest
+    test_command: "ctest --test-dir build --output-on-failure"
+    source_dirs:
+      - "src"
+      - "include"
+    test_dirs:
+      - "src/test_lib_json"
+    docker_base_image: "gcc:13"
+    system_packages:
+      - git
+      - cmake
