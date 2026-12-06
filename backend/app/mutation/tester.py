@@ -150,6 +150,52 @@ class _ASTMutantGenerator:
         return results
 
 
+class _TextLineMutantGenerator:
+    """Generates controlled fault mutants on diff-touched lines for TypeScript/C++ files."""
+
+    def __init__(self, source: str, rel_path: str, touched_lines: Set[int]) -> None:
+        self.lines = source.splitlines(keepends=True)
+        self.rel_path = rel_path
+        self.touched_lines = touched_lines
+
+    def generate(self, max_mutants: int = 8) -> List[Tuple[str, str, str]]:
+        results: List[Tuple[str, str, str]] = []
+        swaps = [
+            ("flip_equality", "===", "!=="),
+            ("flip_equality", "!==", "==="),
+            ("flip_equality", "==", "!="),
+            ("flip_equality", "!=", "=="),
+            ("flip_boolean", "true", "false"),
+            ("flip_boolean", "false", "true"),
+        ]
+        for idx, line in enumerate(self.lines, start=1):
+            if self.touched_lines and idx not in self.touched_lines:
+                continue
+            stripped = line.strip()
+            if stripped.startswith(("//", "/*", "*", "#include", "import ")):
+                continue
+            for mtype, old, new in swaps:
+                if re.search(rf"(?<![A-Za-z0-9_]){re.escape(old)}(?![A-Za-z0-9_])", line):
+                    mutated_line = re.sub(
+                        rf"(?<![A-Za-z0-9_]){re.escape(old)}(?![A-Za-z0-9_])",
+                        new,
+                        line,
+                        count=1,
+                    )
+                    mutated_lines = list(self.lines)
+                    mutated_lines[idx - 1] = mutated_line
+                    results.append(
+                        (
+                            mtype,
+                            f"Replaced '{old}' -> '{new}' at {self.rel_path}:{idx}",
+                            "".join(mutated_lines),
+                        )
+                    )
+                    if len(results) >= max_mutants:
+                        return results
+        return results
+
+
 class MutationTestingAgent:
     """Agent 9: Introduces controlled faults in an isolated copy to evaluate feature test quality."""
 
@@ -217,6 +263,10 @@ class MutationTestingAgent:
             if repo_spec.language == "python" and rel_path.endswith(".py"):
                 gen = _ASTMutantGenerator(orig_src, rel_path, line_set)
                 for mtype, desc, mut_src in gen.generate(max_mutants=max_mutants):
+                    mutants_to_run.append((rel_path, mtype, desc, mut_src))
+            elif repo_spec.language in ("typescript", "cpp"):
+                gen_txt = _TextLineMutantGenerator(orig_src, rel_path, line_set)
+                for mtype, desc, mut_src in gen_txt.generate(max_mutants=max_mutants):
                     mutants_to_run.append((rel_path, mtype, desc, mut_src))
             if len(mutants_to_run) >= max_mutants:
                 break

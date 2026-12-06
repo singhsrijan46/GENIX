@@ -155,4 +155,15 @@ class HarborPackagingAgent:
 
         # Validate package structure against installed Harbor 0.25.0 Task class
         HarborTask(package_dir)
+
+        # Also run Harbor's static linter (excluding shared-verifier & root-agent which apply to multi-container tasks)
+        from harbor.lint import lint_task
+        from harbor.lint.models import DEFAULT_RULES, LintRule
+
+        rules = set(DEFAULT_RULES) - {LintRule.SHARED_VERIFIER, LintRule.ROOT_AGENT}
+        findings = lint_task(package_dir, selected_rules=rules)
+        if findings:
+            formatted = "; ".join(f"[{f.rule}] {f.message}" for f in findings)
+            raise ValueError(f"Harbor lint check failed for {package_dir.name}: {formatted}")
+
         return package_dir

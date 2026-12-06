@@ -22,6 +22,11 @@ _BUGFIX_PATTERNS = [
     re.compile(r"\bprevent\s+crash\b", re.I),
 ]
 
+_OUT_OF_SCOPE_SECURITY_OR_NET_PATTERNS = [
+    re.compile(r"\b(?:exploit|backdoor|reverse\s+shell|keylogger|ransomware|sql\s+injection\s+payload)\b", re.I),
+    re.compile(r"\b(?:requires?\s+live\s+api\s+key|external\s+http\s+call|real\s+credentials)\b", re.I),
+]
+
 
 class NoveltyVerificationAgent:
     """Agent 3: Verifies feature proposals via source/API/test search and LLM semantic check."""
@@ -88,7 +93,7 @@ class NoveltyVerificationAgent:
         proposal: FeatureProposal,
         already_accepted: List[FeatureProposal],
     ) -> NoveltyAssessment:
-        # 1. Deterministic checks: bug-fix prohibition & testability
+        # 1. Deterministic checks: bug-fix prohibition, security scope, & testability
         combined_text = f"{proposal.feature_name}\n{proposal.problem_statement}\n{proposal.expected_behaviour}"
         if any(pat.search(combined_text) for pat in _BUGFIX_PATTERNS):
             return NoveltyAssessment(
@@ -99,6 +104,17 @@ class NoveltyVerificationAgent:
                 reasoning="Rejected: proposal describes a bug fix or crash repair rather than new feature development.",
                 is_bug_fix=True,
                 has_testable_criteria=bool(proposal.acceptance_criteria),
+            )
+
+        if any(pat.search(combined_text) for pat in _OUT_OF_SCOPE_SECURITY_OR_NET_PATTERNS):
+            return NoveltyAssessment(
+                feature_id=proposal.feature_id,
+                verdict=NoveltyVerdict.REJECTED_UNTESTABLE,
+                is_novel=False,
+                similarity_score=0.0,
+                reasoning="Rejected: out-of-scope proposal (exploit/malicious behaviour or requires external network/credentials).",
+                is_bug_fix=False,
+                has_testable_criteria=False,
             )
 
         if len(proposal.acceptance_criteria) < 2 or len(proposal.functional_requirements) < 2:

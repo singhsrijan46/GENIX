@@ -17,6 +17,23 @@ from app.security import wrap_untrusted_content
 from app.services.llm_client import ModelRouter
 
 
+_DISALLOWED_NET_PATTERNS = [
+    re.compile(r"\bimport\s+(?:requests|httpx|aiohttp|urllib\.request)\b"),
+    re.compile(r"\bfrom\s+(?:requests|httpx|aiohttp|urllib\.request)\s+import\b"),
+    re.compile(r"https?://(?!localhost|127\.0\.0\.1|example\.com)", re.I),
+]
+
+
+def assert_offline_safe_tests(test_code: str) -> None:
+    """Reject generated tests that appear to require external network access."""
+    for pat in _DISALLOWED_NET_PATTERNS:
+        match = pat.search(test_code)
+        if match:
+            raise ValueError(
+                f"Generated test violates offline isolation rule (matched {match.group(0)!r})"
+            )
+
+
 class _GeneratedTestOutput(BaseModel):
     test_code: str
     fail_to_pass_tests: List[str] = Field(default_factory=list)
@@ -118,6 +135,22 @@ class TestEngineerAgent:
         )
 
         test_code = generated.test_code.strip() + "\n"
+        try:
+            assert_offline_safe_tests(test_code)
+        except ValueError as net_exc:
+            repair_prompt = (
+                f"{net_exc}. Rewrite the test suite to be 100% offline with zero external network imports or URLs.\n"
+                f"Current code:\n```\n{test_code}\n```"
+            )
+            generated = await self.router.generate_structured(
+                role="test_generation",
+                system_prompt=system_prompt,
+                user_prompt=repair_prompt,
+                schema=_GeneratedTestOutput,
+            )
+            test_code = generated.test_code.strip() + "\n"
+            assert_offline_safe_tests(test_code)
+
         if repo_spec.language == "python":
             # Verify Python syntax validity, retry once if invalid
             try:
