@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import time
 import uuid
 from datetime import datetime, timezone
+from importlib.metadata import version as pkg_version
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
@@ -864,9 +866,19 @@ class PipelineOrchestrator:
                 (run_dir / "final_report.json").write_text(
                     report.model_dump_json(indent=2), encoding="utf-8"
                 )
+                self._write_judge_evidence_and_manifest(
+                    run_dir=run_dir,
+                    run_id=run_id,
+                    spec=spec,
+                    resolved_commit=resolved_commit,
+                    requested_ref=run.requested_ref,
+                    router=router,
+                    report=report,
+                    baseline_output=run.baseline_test_output or "",
+                )
                 await self._log(
                     run_id,
-                    f"Final report generated: {overall_q}",
+                    f"Final report, run_manifest.json, and validation_evidence.md generated: {overall_q}",
                     stage=StageName.FINAL_REPORT_GENERATION,
                     agent="Orchestrator",
                 )
@@ -917,6 +929,135 @@ class PipelineOrchestrator:
                 message=err_msg,
             )
             return updated  # type: ignore[return-value]
+
+    def _write_judge_evidence_and_manifest(
+        self,
+        *,
+        run_dir: Path,
+        run_id: str,
+        spec: RepositorySpec,
+        resolved_commit: str,
+        requested_ref: str,
+        router: ModelRouter,
+        report: PipelineReport,
+        baseline_output: str,
+    ) -> None:
+        """Write run_manifest.json and validation_evidence.md/.json for reproducibility & judging."""
+        try:
+            harbor_ver = pkg_version("harbor")
+        except Exception:
+            harbor_ver = "unknown"
+
+        role_declarations: Dict[str, Any] = {}
+        for role_name in router.models_config.agent_roles:
+            p_spec, m_name, r_cfg = router.resolve_role_config(role_name)
+            role_declarations[role_name] = {
+                "provider": router.provider_override or r_cfg.provider,
+                "model": m_name,
+                "temperature": r_cfg.temperature,
+                "max_tokens": r_cfg.max_tokens,
+                "endpoint": p_spec.base_url,
+            }
+
+        package_checksums: Dict[str, Dict[str, str]] = {}
+        for t in report.tasks:
+            if not t.package_dir:
+                continue
+            pkg_path = Path(t.package_dir)
+            if not pkg_path.exists():
+                continue
+            file_hashes: Dict[str, str] = {}
+            for f in sorted(pkg_path.rglob("*")):
+                if f.is_file():
+                    rel = f.relative_to(pkg_path).as_posix()
+                    file_hashes[rel] = hashlib.sha256(f.read_bytes()).hexdigest()
+            package_checksums[t.task_id] = file_hashes
+
+        manifest = {
+            "run_id": run_id,
+            "generated_at": report.generated_at.isoformat(),
+            "repository": {
+                "id": spec.id,
+                "name": spec.name,
+                "url": spec.url,
+                "language": spec.language,
+                "license": spec.license,
+                "requested_ref": requested_ref,
+                "base_commit": resolved_commit,
+                "test_framework": spec.test_framework,
+            },
+            "tools_and_versions": {
+                "harbor": harbor_ver,
+                "genix": "0.1.0",
+            },
+            "declared_models": role_declarations,
+            "package_sha256_checksums": package_checksums,
+        }
+        (run_dir / "run_manifest.json").write_text(
+            json.dumps(manifest, indent=2), encoding="utf-8"
+        )
+
+        # Build validation_evidence.json & validation_evidence.md
+        evidence_tasks: List[Dict[str, Any]] = []
+        md_lines = [
+            f"# GENIX Validation Evidence Bundle — `{run_id}`",
+            "",
+            f"- **Repository:** `{spec.name}` (`{spec.language}`)",
+            f"- **Requested Ref:** `{requested_ref}`",
+            f"- **Base Commit (40-char):** `{resolved_commit}`",
+            f"- **Baseline Tests Passed:** `{report.baseline_verified}`",
+            f"- **Overall Quality Assessment:** {report.overall_quality_assessment}",
+            f"- **Validated Tasks:** `{report.validated_tasks_count}/{len(report.tasks)}`",
+            f"- **Average Mutation Score:** `{report.average_mutation_score}%`",
+            "",
+            "## Baseline Verification Excerpt",
+            "```text",
+            baseline_output[:1500] if baseline_output else "Recorded in database.",
+            "```",
+            "",
+            "## Task-by-Task Validation Matrix",
+            "",
+            "| Task ID | Title | Diversity | Patch Clean | Harbor NOP | Harbor Oracle | Mutation Score | Quality Gate |",
+            "|---|---|---:|:---:|---:|---:|---:|:---:|",
+        ]
+
+        for t in report.tasks:
+            impl = self.store.get_task_implementation(t.task_id)
+            nop_r = t.validation.nop_outcome.reward if t.validation and t.validation.nop_outcome else None
+            ora_r = t.validation.oracle_outcome.reward if t.validation and t.validation.oracle_outcome else None
+            mut_s = t.mutation.mutation_score if t.mutation else None
+            patch_ok = impl.patch_applies_cleanly if impl else False
+            gate_ok = bool(t.quality and t.quality.all_passed)
+
+            md_lines.append(
+                f"| `{t.task_id}` | {t.specification.title} | {t.diversity_score:.2f} | "
+                f"{'PASS' if patch_ok else 'FAIL'} | "
+                f"{nop_r if nop_r is not None else 'N/A'} | "
+                f"{ora_r if ora_r is not None else 'N/A'} | "
+                f"{f'{mut_s}%' if mut_s is not None else 'N/A'} | "
+                f"{'PASS' if gate_ok else 'FAIL'} |"
+            )
+
+            evidence_tasks.append(
+                {
+                    "task_id": t.task_id,
+                    "title": t.specification.title,
+                    "diversity_score": t.diversity_score,
+                    "patch_applies_cleanly": patch_ok,
+                    "repair_attempts": [a.model_dump() for a in impl.repair_attempts] if impl else [],
+                    "validation": t.validation.model_dump() if t.validation else None,
+                    "mutation": t.mutation.model_dump() if t.mutation else None,
+                    "quality_checklist": t.quality.model_dump() if t.quality else None,
+                }
+            )
+
+        (run_dir / "validation_evidence.json").write_text(
+            json.dumps({"run_id": run_id, "tasks": evidence_tasks}, indent=2, default=str),
+            encoding="utf-8",
+        )
+        (run_dir / "validation_evidence.md").write_text(
+            "\n".join(md_lines) + "\n", encoding="utf-8"
+        )
 
 
 _orchestrator: Optional[PipelineOrchestrator] = None

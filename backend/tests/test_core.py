@@ -16,8 +16,9 @@ from app.harbor.packager import HarborPackagingAgent
 from app.intelligence.ast_analyzer import analyze_repository_structure
 from app.intelligence.scout import RepositoryScoutAgent
 from app.main import app
-from app.mutation.tester import _ASTMutantGenerator, _parse_patch_added_lines
+from app.mutation.tester import _ASTMutantGenerator, _TextLineMutantGenerator, _parse_patch_added_lines
 from app.repository.adapters import get_repository_adapter
+from app.test_generation.engineer import assert_offline_safe_tests
 from app.schemas.models import (
     FeatureProposal,
     ImplementationResult,
@@ -235,10 +236,26 @@ def test_harbor_packaging_matches_harbor_025_schema(tmp_path: Path) -> None:
     assert (pkg_dir / "tests" / "pass_to_pass.json").exists()
     assert (pkg_dir / "tests" / "test.sh").exists()
 
-    # Validate directly using Harbor 0.25.0 Task loader
+    # Validate directly using Harbor 0.25.0 Task loader and static linter
     harbor_task = HarborTask(pkg_dir)
     assert harbor_task.config.metadata["base_commit"] == "b" * 40
     assert harbor_task.config.metadata["repository"] == "pallets/click"
+
+    # Check fractional reward grading formula presence in test.sh
+    test_sh = (pkg_dir / "tests" / "test.sh").read_text(encoding="utf-8")
+    assert "effective_total" in test_sh
+    assert "reward = round(passed / effective_total, 4)" in test_sh
+
+
+def test_offline_test_guard_and_text_mutator() -> None:
+    assert_offline_safe_tests("def test_local():\n    assert 1 == 1\n")
+    with pytest.raises(ValueError):
+        assert_offline_safe_tests("import requests\ndef test_net():\n    requests.get('https://api.example.org')\n")
+
+    ts_src = "export function ok(v: unknown) {\n  if (v === null) { return true; }\n  return false;\n}\n"
+    muts = _TextLineMutantGenerator(ts_src, "src/index.ts", {2, 3}).generate(max_mutants=4)
+    assert len(muts) >= 2
+    assert any(m[0] == "flip_equality" for m in muts)
 
 
 def test_mutation_ast_generator_and_diff_parser() -> None:

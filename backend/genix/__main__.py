@@ -142,5 +142,35 @@ def serve_api(
     uvicorn.run("app.main:app", host=host, port=port, reload=False)
 
 
+@cli.command("doctor")
+def doctor() -> None:
+    """Run pre-flight environment diagnostics (Git, Docker, Harbor 0.25.x, repos, API keys)."""
+    import os
+    import shutil
+    import sys as _sys
+
+    from app.config import get_settings, load_models_config, load_repositories_config
+    from app.validation.validator import check_docker_and_harbor_status
+
+    settings = get_settings()
+    repos = load_repositories_config(settings.genix_config_dir)
+    models_cfg = load_models_config(settings.genix_config_dir)
+    docker_ok, docker_msg, harbor_ok, harbor_ver = asyncio.run(check_docker_and_harbor_status())
+
+    typer.echo("=== GENIX Environment Doctor ===")
+    typer.echo(f"Python:      {_sys.version.split()[0]}")
+    typer.echo(f"Git:         {'OK' if shutil.which('git') else 'MISSING'}")
+    typer.echo(f"Harbor:      {f'OK (v{harbor_ver})' if harbor_ok else 'MISSING'}")
+    typer.echo(f"Docker:      {'OK - ' + docker_msg if docker_ok else 'UNAVAILABLE - ' + docker_msg}")
+    typer.echo(f"Repos:       {', '.join(f'{k} ({v.name}@{v.default_ref})' for k, v in repos.items())}")
+    configured_providers = [
+        pid
+        for pid, pspec in models_cfg.providers.items()
+        if os.environ.get(pspec.api_key_env, "").strip() or pid == "ollama"
+    ]
+    typer.echo(f"LLM Keys:    {', '.join(configured_providers) if configured_providers else 'None set (configure .env)'}")
+    typer.echo(f"Workspace:   {settings.genix_workspace_dir}")
+
+
 if __name__ == "__main__":
     cli()
