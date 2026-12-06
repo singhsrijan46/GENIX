@@ -1,0 +1,49 @@
+================================================================================
+INNODATA AI HACKATHON — SUBMISSION PORTAL FIELDS (COPY-PASTE READY)
+================================================================================
+
+1. CHALLENGES *
+--------------------------------------------------------------------------------
+Coding Task Factory
+
+
+2. PROTOTYPE BRIEF *  (Strictly <= 1024 characters)
+--------------------------------------------------------------------------------
+GENIX (Generative Engineering Intelligence eXecutor) is an autonomous 10-agent, 16-stage Coding Task Factory that transforms verified open-source repositories (pallets/click, colinhacks/zod, open-source-parsers/jsoncpp) into 5 substantively distinct, Harbor 0.25.0-validated feature-development tasks. Starting from a resolved 40-char upstream commit where all baseline tests pass, GENIX performs AST repository analysis, discovers novel features (strictly rejecting bug fixes, duplicates, and external-network tasks), enforces pairwise diversity, generates requirement-driven tests (fail_to_pass.json, pass_to_pass.json, test.sh), synthesizes and auto-repairs isolated solution.patch implementations, runs AST/line mutation testing, and executes Dockerized Harbor NOP (0.0) and Oracle (1.0) validation with fractional reward grading. Includes an 11-view Next.js Command Center (live WebSocket/SSE), Typer CLI (python -m genix), and SHA-256 reproducibility manifests.
+
+
+3. TECHNOLOGY STACK BEING USED *  (Strictly <= 1024 characters)
+--------------------------------------------------------------------------------
+Backend & CLI: Python 3.11+, FastAPI, Uvicorn, Pydantic v2, pydantic-settings, SQLAlchemy 2.x (SQLite WAL locally, PostgreSQL-ready), Typer CLI, asyncio, WebSockets, Server-Sent Events (SSE).
+AI & Model Layer: OpenAI-compatible AsyncOpenAI SDK with per-agent YAML routing (OpenAI, OpenRouter, Gemini, Groq, Ollama, custom), structured JSON schema validation, exponential retry/backoff, and prompt-injection isolation.
+Repo Intelligence & Mutation: Git CLI (HTTP/1.1 shallow fetch, isolated per-task clones, unified diff patching), Python ast (symbol/dependency extraction & AST fault mutation), pytest, vitest/pnpm, CMake/ctest.
+Evaluation & Containers: Harbor 0.25.0 (Task schema, lint_task, harbor run -a nop/oracle), Docker Engine (no-network sandbox), Docker Compose.
+Frontend: Next.js 15, TypeScript, Tailwind CSS, Recharts, TanStack React Query, Lucide Icons.
+
+
+4. GITHUB PUBLIC REPOSITORY LINK *
+--------------------------------------------------------------------------------
+https://github.com/singhsrijan46/GENIX
+
+
+5. DEMO VIDEO LINK *  (Action Required Before Submit)
+--------------------------------------------------------------------------------
+[Paste your recorded walkthrough video URL here — YouTube Unlisted / Google Drive / Loom]
+
+Recommended 90-Second Demo Walkthrough Flow:
+  0:00 - 0:15  Run `python -m genix doctor` + show clean repo structure & configs
+  0:15 - 0:35  Open GENIX Next.js Command Center -> New Pipeline (pallets/click@8.5.1, 40-char SHA)
+  0:35 - 0:55  Show Repository Intelligence (AST symbols, dependency graph, architecture summary)
+  0:55 - 1:15  Show Feature Discovery (novelty accept/reject), Generated Tasks (instruction.md), Validation Center (NOP 0.0 / Oracle 1.0), and Mutation Testing
+  1:15 - 1:30  Show generated Harbor task_01..task_05 folder, run_manifest.json, and validation_evidence.md
+
+
+6. UPLOAD YOUR SOLUTION DECK *  (PDF <= 5 MB)
+--------------------------------------------------------------------------------
+Source Deck Markdown: presentation/GENIX_PRESENTATION_SLIDES.md
+Official Template:    presentation/Innodata _ IDEA SUBMISSION - Google Slides.pdf
+
+Instructions:
+  - Generate/export your 11 slides into a single PDF under 5 MB.
+  - Ensure Team Name, Team Leader Name (Srijan), and Problem Statement are on Slide 1.
+  - Upload the exported PDF to the "Upload your solution deck *" dropzone.

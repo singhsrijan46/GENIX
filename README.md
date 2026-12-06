@@ -156,6 +156,11 @@ Export final quality report:
 .\.venv\Scripts\python.exe -m genix report --run-id <run_id> --output report.json
 ```
 
+Run pre-flight environment diagnostics (Python, Git, Harbor `0.25.0`, Docker, repo configs, API keys):
+```powershell
+.\.venv\Scripts\python.exe -m genix doctor
+```
+
 ---
 
 ## Outputs
@@ -165,7 +170,8 @@ Export final quality report:
 - **Run Artifacts**: `workspace/runs/<run_id>/`
   - `analysis/` (`repository_analysis.json`, `architecture_summary.md`, `dependency_graph.json`, `source_inventory.json`)
   - `harbor_runs/` (Harbor NOP & Oracle job results and verifier logs)
-  - `logs.jsonl` and `final_report.json`
+  - `logs.jsonl`, `final_report.json`, `run_manifest.json`, `validation_evidence.md`, and `validation_evidence.json`
+- **Technical Explanation**: [docs/TECHNICAL_EXPLANATION.md](docs/TECHNICAL_EXPLANATION.md)
 
 ---
 
